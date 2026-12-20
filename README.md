@@ -37,12 +37,12 @@ BASICファイル名の .BAS は省略可能です。
 **Linux**  
 
 ```
-python3 kmbasic.py INVADE.BAS
+python3 kmbasic.py 3DWAVE.BAS
 ```
 **Windows**
 
 ```
-py kmbasic.py INVADE.BAS
+py kmbasic.py 3DWAVE.BAS
 ```
 
 
@@ -57,7 +57,7 @@ BASファイル名の後に下記を指定できます。
 
 Windowsで2倍拡大でType Pの表示する場合の例
 ```
-py kmbasic.py INVADE.BAS --scale 2 --mode P
+py kmbasic.py 3DWAVE --scale 2 --mode P
 ```
 
 ## キー操作
