@@ -11,14 +11,14 @@ PC上でMachiKania(KM-BASIC) のプログラミング・検証ができること
 
 ## 事前準備  
 
-Linux (Ubuntu)  
+**Linux (Ubuntu)**  
 
 下記コマンドを実行してpygameをインストール
 ```
 sudo apt install python3-pygame
 ```
 
-Windows
+**Windows**
 
 python.org から Python をインストールし、コマンドプロンプトで下記コマンドを実行してpygameをインストール
 
@@ -30,12 +30,12 @@ py -m pip install pygame-ce
 
 INVADE.BAS を実行する場合の例。  
 
-Linux  
+**Linux**  
 
 ```
 python3 kmbasic.py INVADE.BAS
 ```
-Windows
+**Windows**
 
 ```
 py kmbasic.py INVADE.BAS
