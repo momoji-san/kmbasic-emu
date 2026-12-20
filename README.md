@@ -117,7 +117,10 @@ CKNJ8/CKNJ12/CKNJ16 (日本語表示) と HTTPD は組み込まれているた�
 
 ## 参考
 
-http://www.ze.em-net.ne.jp/~kenken/machikania/typep.html
+ケンケンのホームページ  
+MachiKania Type P  
+http://www.ze.em-net.ne.jp/~kenken/machikania/typep.html  
+MachiKania Type P  
 http://www.ze.em-net.ne.jp/~kenken/machikania/typepu.html
 
 ## 更新履歴
