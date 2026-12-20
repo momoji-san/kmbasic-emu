@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-KM-BASIC interpreter for PC (Windows / Linux / WSL)
-MachiKania KM-BASIC のサブセットを実行するインタプリタ。
-画面表示 (336x216) とキーボード入力のみ対応。デバイスI/Oは対象外。
-CKNJ12 (日本語表示) は組み込みクラスとして実装。
-純粋なBASICで書かれたクラスも読み込める (C埋め込みクラスは対象外)。
+KM-BASIC-Emu Ver. 1.0
+MachiKania KM-BASIC (KM-1512 / MachiKania Ver. 1.7) のプログラムを
+Windows / Linux 上でエミュレートして実行するインタプリタ。
+画面表示・キーボード入力・ファイル操作・音・タイマー割り込み・
+ネットワーク (クライアント/サーバー) に対応。
+CKNJ8/CKNJ12/CKNJ16 (日本語表示) と HTTPD は組み込みクラスとして実装。
+BASICで書かれたクラスも読み込める。
+未対応: 周辺機器I/O (GPIO/I2C/SPI/SERIAL系)、C埋め込み機能。
 
-使い方: python3 kmbasic.py PROGRAM.BAS [--scale 3]
+使い方: python3 kmbasic.py PROGRAM.BAS [--scale 3] [--mode PU|P]
 キー: 矢印=移動, F=Fire, S=Start
 必要: Python3 + pygame
   Windows: py -m pip install pygame-ce
