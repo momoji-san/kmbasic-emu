@@ -155,7 +155,7 @@ class Display:
     def _open_window(self):
         pygame = self.pg
         self.screen = pygame.display.set_mode((W * self.scale, H * self.scale))
-        pygame.display.set_caption('KM-BASIC 2026-12-20g')
+        pygame.display.set_caption('KM-BASIC-Emu Ver. 1.0')
         self.refresh(force=True, always=True)
 
     def poll_events(self):
