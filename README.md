@@ -26,6 +26,8 @@ py -m pip install pygame-ce
 
 ## KM-BASICの実行方法  
 
+INVADE.BAS を実行する場合。  
+
 Linux  
 
 ```
