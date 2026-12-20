@@ -1,4 +1,4 @@
-# MachiKania KM-BASIC エミュレーター
+# MachiKania KM-BASIC エミュレータ
 
 MachiKania の KM-BASIC プログラムを Windows / Linux 上でエミュレートして実行できるようにPythonで作成したインタプリタです。
 PC上でMachiKania(KM-BASIC) のプログラミング・検証ができることを目的にしています。  
