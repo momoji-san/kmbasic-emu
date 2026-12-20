@@ -42,9 +42,9 @@ py kmbasic.py INVADE.BAS
 
 BASファイル名の後に下記を指定できます。
 
-- `--scale x` : 表示サイズをx倍にする (規定値は3倍)
-- `--frameskip x` : 表示をxフレームに1回に間引く (表示高速化用、規定値は1)
-- `--mode PU` : Type PUモード (336x216、SYSTEM$(0)="Puerulus"、規定値)
+- `--scale x` : 表示サイズをx倍にする (既定値は3倍)
+- `--frameskip x` : 表示をxフレームに1回に間引く (表示高速化用、既定値は1)
+- `--mode PU` : Type PUモード (336x216、SYSTEM$(0)="Puerulus"、既定値)
 - `--mode P` : Type Pモード (320x240、SYSTEM$(0)="Phyllosoma")
 
 Windowsで2倍拡大でType Pの表示する場合の例
@@ -104,7 +104,7 @@ PCがサーバーになるので、ブラウザからは http://localhost/ で�
 
 ## クラスファイルについて
 
-CKNJ8/CKNJ12/CKNJ16 (日本語表示) と HTTPD は組み込まれているため、LIBフォルダにクラスファイルが無くても動作しいます。  
+CKNJ8/CKNJ12/CKNJ16 (日本語表示) と HTTPD は組み込まれているため、LIBフォルダにクラスファイルが無くても動作します。  
 その他のクラスを利用するときは、実機同様LIBフォルダまたはカレントフォルダにクラスファイルを配置してください。
 
 ## ライセンス
