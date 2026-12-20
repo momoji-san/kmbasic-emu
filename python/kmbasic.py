@@ -2339,8 +2339,12 @@ class Interpreter:
                 self.disp.text_y = 0
                 self.disp.refresh()
                 return pc + 1
-            if kw == 'FCLOSE':
+            if kw == 'FOPEN':
                 vals, _ = parse_expr_list(toks, 1)
+                self.call_func(env, 'FOPEN', vals)
+                return pc + 1
+            if kw == 'FCLOSE':
+                vals, _ = parse_expr_list(toks, 1) if len(toks) > 2 else ([], 1)
                 handle = int(self.ev(env, vals[0])) if vals else getattr(self,'fs_active',1)
                 f = getattr(self,'fs_files',{}).pop(handle, None)
                 if f: f.close()
