@@ -11,6 +11,8 @@ PC上でMachiKania(KM-BASIC) のプログラミング・検証ができること
 
 ## 事前準備  
 
+kmbasic.py をGitHub画面の右にある Releases からダウンロードしてください。  
+
 **Linux (Ubuntu)**  
 
 下記コマンドを実行してpygameをインストール
