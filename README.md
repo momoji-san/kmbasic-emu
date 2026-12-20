@@ -115,6 +115,11 @@ CKNJ8/CKNJ12/CKNJ16 (日本語表示) と HTTPD は組み込まれているた�
 
 このリポジトリで公開している kmbasic.py はMITライセンスですが、KM-BASICの仕様はKM-BASICのライセンス（LGPL v2.1）に帰属します。
 
+## 参考
+
+http://www.ze.em-net.ne.jp/~kenken/machikania/typep.html
+http://www.ze.em-net.ne.jp/~kenken/machikania/typepu.html
+
 ## 更新履歴
 
 2026/12/20 Ver.1.0 公開
