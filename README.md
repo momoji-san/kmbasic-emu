@@ -90,7 +90,7 @@ EMULATEBUTTONFIRE=70
 - BASICで書かれたクラス (FIELD/METHOD/NEW/静的メソッド) の読み込み
 - CKNJ8/CKNJ12/CKNJ16 (日本語表示) と HTTPD は組み込みクラスとして実装
 
-### ネットワーク関連機能
+### ネットワーク関連
 
 PCのネットワーク接続をそのまま使うので、SSID/パスワード設定は不要です。
   
