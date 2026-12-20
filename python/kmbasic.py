@@ -891,16 +891,21 @@ class ExprParser:
         return node
     def parse_or(self):
         node = self.parse_and()
-        while self.peek() in (('name', 'OR'), ('name', 'XOR')):
-            op = self.peek()[1]
+        while self.peek() == ('name', 'OR'):
             self.next()
-            node = ('bin', op, node, self.parse_and())
+            node = ('bin', 'OR', node, self.parse_and())
         return node
     def parse_and(self):
-        node = self.parse_cmp()
+        node = self.parse_xor()
         while self.peek() == ('name', 'AND'):
             self.next()
-            node = ('bin', 'AND', node, self.parse_cmp())
+            node = ('bin', 'AND', node, self.parse_xor())
+        return node
+    def parse_xor(self):
+        node = self.parse_cmp()
+        while self.peek() == ('name', 'XOR'):
+            self.next()
+            node = ('bin', 'XOR', node, self.parse_cmp())
         return node
     def parse_cmp(self):
         node = self.parse_shift()
