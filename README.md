@@ -3,8 +3,8 @@
 MachiKania の KM-BASIC プログラムを Windows / Linux 上でエミュレートして実行できるようにPythonで作成したインタプリタです。
 PC上でMachiKania(KM-BASIC) のプログラミング・検証ができることを目的にしています。  
 
-表示には pygame を使います 。
-現在実装している機能のKM-BASICの対応バージョンは KM-1512(MachiKania Ver. 1.7) です。
+表示には pygame を使います 。  
+現在実装している機能のKM-BASICの対応バージョンは KM-1512(MachiKania Ver. 1.7) です。  
 （実装している機能は「対応範囲」を参照）
 
 ## 事前準備  
@@ -95,7 +95,7 @@ PCのネットワーク接続をそのまま使うので、SSID/パスワード�
 
 **サーバー系:** 
 - TCPSERVER / TCPACCEPT()、コネクションID付きのTCPSEND / TCPRECEIVE / TCPSTATUS / TCPCLOSE、HTTPDクラス(START / START$ / LASTURI$ / GETPARAM$)
-PCがサーバーになるので、ブラウザからは http://localhost/ で開けます。
+PCがサーバーになるので、ブラウザからは http://localhost/ で開けます。  
 環境によっては管理者権限での設定やファイアウォールの許可が必要です。
 
 ### 未対応機能
@@ -104,7 +104,7 @@ PCがサーバーになるので、ブラウザからは http://localhost/ で�
 
 ## クラスファイルについて
 
-CKNJ8/CKNJ12/CKNJ16 (日本語表示) と HTTPD は組み込まれているため、LIBフォルダにクラスファイルが無くても動作しいます。
+CKNJ8/CKNJ12/CKNJ16 (日本語表示) と HTTPD は組み込まれているため、LIBフォルダにクラスファイルが無くても動作しいます。  
 その他のクラスを利用するときは、実機同様LIBフォルダまたはカレントフォルダにクラスファイルを配置してください。
 
 ## ライセンス
