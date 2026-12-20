@@ -121,7 +121,7 @@ CKNJ8/CKNJ12/CKNJ16 (日本語表示) と HTTPD は組み込まれているた�
 
 ケンケンのホームページ  
  MachiKania Type P  http://www.ze.em-net.ne.jp/~kenken/machikania/typep.html  
- MachiKania Type PU  http://www.ze.em-net.ne.jp/~kenken/machikania/typepu.html
+ MachiKania Type PU  http://www.ze.em-net.ne.jp/~kenken/machikania/typepu.html  
 MachiKania GitHub  
  https://github.com/machikania/phyllosoma
 
