@@ -54,7 +54,7 @@ BASファイル名の後に下記を指定できます。
 - `--mode PU` : Type PUモード (336x216、SYSTEM$(0)="Puerulus"、既定値)
 - `--mode P` : Type Pモード (320x240、SYSTEM$(0)="Phyllosoma")
 
-Windowsで3DWAVW.BASをType Pモードで実行し、画面サイズを2倍で表示する場合の例  
+Windowsで3DWAVE.BASをType Pモードで実行し、画面サイズを2倍で表示する場合の例  
 ```
 py kmbasic.py 3DWAVE --scale 2 --mode P
 ```
