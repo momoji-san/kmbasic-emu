@@ -2056,11 +2056,12 @@ class Interpreter:
         if method == 'GPRT':
             s = str(args[0])
             fg = int(args[1]) if len(args) > 1 else 7
-            bg = int(args[2]) if len(args) > 2 else -1
+            bg = (int(args[2]) if len(args) > 2 else -1) & 255  # 実機: PLT=fg*256+bg, -1は255(白)
             size = fields.get('_size', 12)
             x, y = self.disp.point
+            # CKNJ8は半角も全角幅、CKNJ12/16は半角幅
             self.disp.text(x, y, s, fg, bg, size=size,
-                           char_w=size)
+                           char_w=size if size == 8 else None)
             return 0
         return 0
 
