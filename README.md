@@ -127,5 +127,5 @@ MachiKania GitHub
 
 ## 更新履歴
 
-2026/12/20 Ver.1.0 公開
+2026/12/20 Ver.1.0  KM-1512(MachiKania Ver. 1.7) 対応版 公開
 
