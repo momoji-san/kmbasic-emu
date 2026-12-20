@@ -91,7 +91,8 @@ EMULATEBUTTONFIRE=70
 - RTC: STRFTIME$(), GETTIME$(), SETTIME (実機と同じくGMT)
 - OPTION CLASSCODE (クラス定義を1つのBASファイルに収める)
 - BASICで書かれたクラス (FIELD/METHOD/NEW/静的メソッド) の読み込み
-- CKNJ8/CKNJ12/CKNJ16 (日本語表示) と HTTPD は組み込みクラスとして実装
+- CKNJ8/CKNJ12/CKNJ16 (日本語表示) と HTTPD は組み込みクラスとして実装  
+  また、CKNJ8/CKNJ12/CKNJ16のフォントはPCのOSのフォントを元に表示しているので、実機とは書体が異なります
 
 ### ネットワーク関連
 
