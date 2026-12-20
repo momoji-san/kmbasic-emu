@@ -1920,6 +1920,9 @@ class Interpreter:
             os.path.join(prog.dir, 'LIB', name, name + '.BAS'),
             os.path.join(prog.dir, name.lower() + '.bas'),
             os.path.join(here, 'LIB', name, name + '.BAS'),
+            # クラスファイル (LIB/STRDIM/STRDIM.BAS) からの依存解決: LIB/MA/MA.BAS
+            os.path.join(os.path.dirname(prog.dir), name, name + '.BAS'),
+            os.path.join(os.getcwd(), 'LIB', name, name + '.BAS'),
         ]
         for path in candidates:
             if os.path.exists(path):
