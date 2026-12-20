@@ -7,7 +7,7 @@ PC上でMachiKania(KM-BASIC) のプログラミング・検証ができること
 現在実装している機能のKM-BASICの対応バージョンは KM-1512(MachiKania Ver. 1.7) です。  
 （実装している機能は「対応範囲」を参照）
 
-<img width="400" height="300" alt="image" src="https://github.com/user-attachments/assets/5c146e05-3925-469c-9102-6732c0539ffc" />
+<img width="400" height="300" alt="image" src="https://github.com/user-attachments/assets/3f51ca0f-33ed-4e4a-9d20-2ed640a66e07" />
 
 ## 事前準備  
 
