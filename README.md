@@ -11,7 +11,9 @@ PC上でMachiKania(KM-BASIC) のプログラミング・検証ができること
 
 ## 事前準備  
 
-kmbasic.py をGitHub画面の右にある Releases からダウンロードしてください。  
+kmbasic.py をこのリポジトリの Releases  
+https://github.com/momoji-san/kmbasic-emu/releases  
+からダウンロードしてください。  
 
 **Linux (Ubuntu)**  
 
