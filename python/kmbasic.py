@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-KM-BASIC-Emu Ver. 1.0a
+KM-BASIC-Emu Ver. 1.0b
 MachiKania KM-BASIC (KM-1512 / MachiKania Ver. 1.7) のプログラムを
 Windows / Linux 上でエミュレートして実行するインタプリタ。
 画面表示・キーボード入力・ファイル操作・音・タイマー割り込み・
@@ -158,7 +158,7 @@ class Display:
     def _open_window(self):
         pygame = self.pg
         self.screen = pygame.display.set_mode((W * self.scale, H * self.scale))
-        pygame.display.set_caption('KM-BASIC-Emu Ver. 1.0a')
+        pygame.display.set_caption('KM-BASIC-Emu Ver. 1.0b')
         self.refresh(force=True, always=True)
 
     def poll_events(self):
@@ -1385,7 +1385,7 @@ class Interpreter:
             idx = [int(self.ev(env, a)) for a in argnodes]
             return self.arr_get(env.instance[1]['_arrays'][name], idx)
         # substring NAME$(i) / NAME$(i,l)
-        if name.endswith('$') and name not in ('HEX$', 'DEC$', 'CHR$', 'ARGS$', 'SYSTEM$', 'GETDIR$', 'FINPUT$', 'FFIND$', 'FINFO$', 'INPUT$', 'GOSUB$', 'DNS$', 'IFCONFIG$', 'WIFIERR$', 'STRFTIME$', 'GETTIME$', 'READ$'):
+        if name.endswith('$') and name not in ('HEX$', 'DEC$', 'CHR$', 'ARGS$', 'SYSTEM$', 'GETDIR$', 'FINPUT$', 'FFIND$', 'FINFO$', 'INPUT$', 'GOSUB$', 'DNS$', 'IFCONFIG$', 'WIFIERR$', 'STRFTIME$', 'GETTIME$', 'READ$', 'SPRINTF$'):
             s = env.get_var(name)
             if isinstance(s, str) and argnodes:
                 i = int(self.ev(env, argnodes[0]))
@@ -1485,6 +1485,13 @@ class Interpreter:
         if name == 'VAL':
             m = re.match(r'\s*[-+]?\d+', str(args[0]))
             return int(m.group()) if m else 0
+        if name == 'SPRINTF$':
+            fmt = str(args[0]) if args else ''
+            val = float(args[1]) if len(args) > 1 else 0.0
+            try:
+                return fmt % val
+            except Exception:
+                return fmt
         if name in ('STRFTIME$', 'GETTIME$'):
             import datetime
             def parse_iso(s):
