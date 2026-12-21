@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-KM-BASIC-Emu Ver. 1.0b
+KM-BASIC-Emu Ver. 1.0c
 MachiKania KM-BASIC (KM-1512 / MachiKania Ver. 1.7) のプログラムを
 Windows / Linux 上でエミュレートして実行するインタプリタ。
 画面表示・キーボード入力・ファイル操作・音・タイマー割り込み・
@@ -158,7 +158,7 @@ class Display:
     def _open_window(self):
         pygame = self.pg
         self.screen = pygame.display.set_mode((W * self.scale, H * self.scale))
-        pygame.display.set_caption('KM-BASIC-Emu Ver. 1.0b')
+        pygame.display.set_caption('KM-BASIC-Emu Ver. 1.0c')
         self.refresh(force=True, always=True)
 
     def poll_events(self):
@@ -765,6 +765,11 @@ class Program:
                 if cur_label:
                     self.cdata[cur_label] = bytes(v & 255 for v in vals)
                 continue
+            if up.startswith('DATA') and line.rstrip().endswith(','):
+                # DATA継続行 (末尾カンマ) を集める
+                while line.rstrip().endswith(',') and i < len(raw_lines):
+                    line += raw_lines[i].strip()
+                    i += 1
             if up.startswith('REM ') or up == 'REM':
                 continue
             parts = split_colons(line)
