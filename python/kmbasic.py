@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-KM-BASIC-Emu Ver. 1.0
+KM-BASIC-Emu Ver. 1.0a
 MachiKania KM-BASIC (KM-1512 / MachiKania Ver. 1.7) のプログラムを
 Windows / Linux 上でエミュレートして実行するインタプリタ。
 画面表示・キーボード入力・ファイル操作・音・タイマー割り込み・
@@ -158,7 +158,7 @@ class Display:
     def _open_window(self):
         pygame = self.pg
         self.screen = pygame.display.set_mode((W * self.scale, H * self.scale))
-        pygame.display.set_caption('KM-BASIC-Emu Ver. 1.0')
+        pygame.display.set_caption('KM-BASIC-Emu Ver. 1.0a')
         self.refresh(force=True, always=True)
 
     def poll_events(self):
@@ -657,7 +657,7 @@ TOKEN_RE = re.compile(r'''
     \s*(?:
       (?P<str>"[^"]*")
     | (?P<num>0[xX][0-9A-Fa-f]+|\$[0-9A-Fa-f]+|\d+\.\d+|\d+|&[Hh][0-9A-Fa-f]+)
-    | (?P<op><=|>=|<>|!=|>>|<<|::|[+\-*/%=<>()<>,:$.;])
+    | (?P<op><=|>=|==|!=|>>|<<|::|[+\-*/%=<>()<>,:$.;])
     | (?P<name>[A-Za-z_][A-Za-z0-9_]*[$#]?)
     )''', re.X)
 
@@ -905,14 +905,23 @@ class ExprParser:
             node = ('bin', 'AND', node, self.parse_xor())
         return node
     def parse_xor(self):
-        node = self.parse_cmp()
+        node = self.parse_eq()
         while self.peek() == ('name', 'XOR'):
             self.next()
-            node = ('bin', 'XOR', node, self.parse_cmp())
+            node = ('bin', 'XOR', node, self.parse_eq())
         return node
-    def parse_cmp(self):
+    def parse_eq(self):
+        # 公式の優先順位: < <= > >= が = != より先 (operators.c)
+        node = self.parse_rel()
+        while self.peek()[0] == 'op' and self.peek()[1] in ('=', '==', '!='):
+            op = self.next()[1]
+            if op == '==':
+                op = '='
+            node = ('bin', op, node, self.parse_rel())
+        return node
+    def parse_rel(self):
         node = self.parse_shift()
-        while self.peek()[0] == 'op' and self.peek()[1] in ('=', '<>', '!=', '<', '>', '<=', '>='):
+        while self.peek()[0] == 'op' and self.peek()[1] in ('<', '>', '<=', '>='):
             op = self.next()[1]
             node = ('bin', op, node, self.parse_shift())
         return node
@@ -1347,7 +1356,7 @@ class Interpreter:
             if op == '>>': return int(a) >> int(b)
             if op == '<<': return int(a) << int(b)
             if op == '=': return 1 if a == b else 0
-            if op in ('<>', '!='): return 1 if a != b else 0
+            if op == '!=': return 1 if a != b else 0
             if op == '<': return 1 if a < b else 0
             if op == '>': return 1 if a > b else 0
             if op == '<=': return 1 if a <= b else 0
@@ -2290,15 +2299,18 @@ class Interpreter:
         else:
             self.drawcount_offset = val - int((now - self.start_time) * 60)
 
-    def exec_stmt(self, env, pc, gosub_stack, for_stack):
+    def exec_stmt(self, env, pc, gosub_stack, for_stack, toks_override=None):
         prog = env.prog
         text, lineno = prog.stmts[pc]
         if text[:3].upper() == 'REM' and (len(text) == 3 or not text[3].isalnum()):
             return pc + 1
-        toks = prog._ast_cache.get(text)
-        if toks is None:
-            toks = tokenize(text)
-            prog._ast_cache[text] = toks
+        if toks_override is not None:
+            toks = toks_override
+        else:
+            toks = prog._ast_cache.get(text)
+            if toks is None:
+                toks = tokenize(text)
+                prog._ast_cache[text] = toks
         first = toks[0]
 
         if first[0] == 'name':
@@ -2965,6 +2977,11 @@ class Interpreter:
             else:
                 self.disp.pal[v[0] & 255] = (v[1], v[2], v[3])
             return pc + 1
+        if first[0] == 'name' and first[1] in ('PSET', 'CLS', 'WAIT', 'USEGRAPHIC', 'WIDTH',
+                'RESTORE', 'PCG', 'FOPEN', 'FCLOSE', 'FILE', 'FPRINT', 'FPUT', 'FSEEK',
+                'SETDIR', 'FRENAME', 'MKDIR', 'PLAYWAVE', 'USETIMER', 'TIMER', 'CORETIMER',
+                'INTERRUPT', 'TCPSERVER', 'NTP', 'SETTIME'):
+            return self.exec_stmt(env, pc, gosub_stack, for_stack, toks_override=toks)
         self.exec_assign_or_call(env, toks, pc)
         return pc + 1
 
