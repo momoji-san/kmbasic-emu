@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-KM-BASIC-Emu Ver. 1.0d
+KM-BASIC-Emu Ver. 1.0e
 MachiKania KM-BASIC (KM-1512 / MachiKania Ver. 1.7) のプログラムを
 Windows / Linux 上でエミュレートして実行するインタプリタ。
 画面表示・キーボード入力・ファイル操作・音・タイマー割り込み・
@@ -160,7 +160,7 @@ class Display:
     def _open_window(self):
         pygame = self.pg
         self.screen = pygame.display.set_mode((W * self.scale, H * self.scale))
-        pygame.display.set_caption('KM-BASIC-Emu Ver. 1.0d')
+        pygame.display.set_caption('KM-BASIC-Emu Ver. 1.0e    ' + getattr(self, 'title_file', ''))
         self.refresh(force=True, always=True)
 
     def poll_events(self):
@@ -530,16 +530,21 @@ class Display:
 
     def text(self, x, y, s, fg, bg, size=12, char_w=None):
         # 1文字ずつ char_w 幅で描く (CKNJ12: 全角12px, GPRINT: 8px)
+        # 右端を超えたら次の行へ折り返す (実機CKNJ)
         self._dirty = True
-        cx = x
+        cx, cy = x, y
         for ch in s:
             wch = char_w if char_w else (size if ord(ch) > 127 else size // 2)
+            if cx + wch > W:
+                cx = 0
+                cy += size
             if bg is not None and bg >= 0:
-                self._rect(cx, y, cx + wch - 1, y + size - 1, self.color(bg))
+                self._rect(cx, cy, cx + wch - 1, cy + size - 1, self.color(bg))
             if ch != ' ':
                 surf = self.font(size).render(ch, True, self.color(fg))
-                self.img.blit(surf, (cx, y - 1))
+                self.img.blit(surf, (cx, cy - 1))
             cx += wch
+        self.point = (cx, cy)
         return cx
 
     def print_text(self, s, newline=True):
@@ -3248,6 +3253,9 @@ def main():
     if '--screenshot' in args:
         screenshot = args[args.index('--screenshot') + 1]
     disp = Display(headless=headless, scale=scale, frameskip=frameskip, mode=mode)
+    disp.title_file = os.path.basename(path + ('.BAS' if not os.path.exists(path) and os.path.exists(path + '.BAS') else ''))
+    if disp.screen:
+        disp.pg.display.set_caption('KM-BASIC-Emu Ver. 1.0e    ' + disp.title_file)
     interp = Interpreter(disp)
     if '--keys' in args:
         # 例: --keys 5:16,10:0,12:8  (WAIT回数:キー値)
