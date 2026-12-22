@@ -19,6 +19,6 @@ jobs:
         with:
           tag_name: v${{ steps.ver.outputs.version }}
           name: KM-BASIC-Emu Ver. ${{ steps.ver.outputs.version }}
-          generate_release_notes: true
+          body_path: CHANGELOG.md
           fail_on_unmatched_files: true
           files: python/kmbasic.py
