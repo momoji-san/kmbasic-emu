@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-KM-BASIC-Emu Ver. 1.0c
+KM-BASIC-Emu Ver. 1.0d
 MachiKania KM-BASIC (KM-1512 / MachiKania Ver. 1.7) のプログラムを
 Windows / Linux 上でエミュレートして実行するインタプリタ。
 画面表示・キーボード入力・ファイル操作・音・タイマー割り込み・
@@ -108,6 +108,8 @@ class Display:
         self.any_key = False
         self.text_color = 7
         self.gcolor = 7
+        self.bgcolor = (0, 0, 0)
+        self.graphic_mode = False
         self.text_width = 40 if self.mode == 'P' else 42
         self.text_rows = 30 if self.mode == 'P' else 27
         self.tvram = [[32] * 64 for _ in range(30)]
@@ -158,7 +160,7 @@ class Display:
     def _open_window(self):
         pygame = self.pg
         self.screen = pygame.display.set_mode((W * self.scale, H * self.scale))
-        pygame.display.set_caption('KM-BASIC-Emu Ver. 1.0c')
+        pygame.display.set_caption('KM-BASIC-Emu Ver. 1.0d')
         self.refresh(force=True, always=True)
 
     def poll_events(self):
@@ -453,6 +455,12 @@ class Display:
     def gcls(self, c=8):
         self._dirty = True
         self.img.fill(self.color(c))
+        # 実機ではGCLSでテキストは消えないので再描画する
+        for yy in range(self.text_rows):
+            for xx in range(self.text_width):
+                code = self.tvram[yy][xx]
+                if code != 32:
+                    self.img.blit(self.glyph(chr(code), self.text_color), (xx * 8, yy * 8))
 
     def boxfill(self, x1, y1, x2, y2, c):
         self._dirty = True
@@ -582,9 +590,9 @@ class Display:
                     self._scroll_text()
                 self._rect(self.text_x * 8, self.text_y * 8,
                            self.text_x * 8 + 7, self.text_y * 8 + 7,
-                           self.color(8))
+                           self.color(8) if self.graphic_mode else self.bgcolor)
                 if ch != ' ':
-                    self.img.blit(self.glyph(ch, self.text_color),
+                    self.img.blit(self.glyph(ch, self.text_color, 8 if self.graphic_mode else self.bgcolor),
                                    (self.text_x * 8, self.text_y * 8))
                 self.tvram[self.text_y][self.text_x] = ord(ch)
                 self.text_x += 1
@@ -601,7 +609,7 @@ class Display:
         if key in self._glyph_cache:
             return self._glyph_cache[key]
         g = self.pg.Surface((8, 8))
-        g.fill(self.color(bg))
+        g.fill(bg if isinstance(bg, tuple) else self.color(bg))
         code_ = ord(ch)
         if code_ in self.pcg:
             for j in range(8):
@@ -647,6 +655,8 @@ class Display:
         self.any_key = False
         self.text_color = 7
         self.gcolor = 7
+        self.bgcolor = (0, 0, 0)
+        self.graphic_mode = False
         self.refresh(force=True, always=True)
         while not self.any_key and not self.closed:
             self.poll_events()
@@ -1472,13 +1482,17 @@ class Interpreter:
             if 0 <= a < len(self.mem):
                 self.mem[a] = int(args[1]) & 255
             return 0
-        if name == 'STRNCMP':
+        if name == 'SGN':
+            v = args[0]
+            return (v > 0) - (v < 0)
+        if name in ('STRCMP', 'STRNCMP'):
             def bs(v):
                 if isinstance(v, int):
                     return self.read_cstr(v).encode('utf-8')
                 return str(v).encode('utf-8')
-            a, b, n = bs(args[0]), bs(args[1]), int(args[2])
-            a, b = a[:n], b[:n]
+            a, b = bs(args[0]), bs(args[1])
+            if name == 'STRNCMP':
+                n = int(args[2]); a, b = a[:n], b[:n]
             for i in range(max(len(a), len(b))):
                 ca = a[i] if i < len(a) else 0
                 cb = b[i] if i < len(b) else 0
@@ -2368,9 +2382,51 @@ class Interpreter:
                 p = ExprParser(toks, 1)
                 self.disp.text_color = int(self.ev(env, p.parse()))
                 return pc + 1
+            if kw == 'BGCOLOR':
+                vals, _ = parse_expr_list(toks, 1)
+                r, g, b = [int(self.ev(env, v)) & 255 for v in vals[:3]]
+                self.disp.bgcolor = (r, g, b)
+                if not self.disp.graphic_mode:
+                    # テキストモード: 画面全体の背景色 (実機確認済み)
+                    self.disp.img.fill((r, g, b))
+                    # 既存テキストを再描画
+                    for yy in range(self.disp.text_rows):
+                        for xx in range(self.disp.text_width):
+                            code = self.disp.tvram[yy][xx]
+                            if code != 32:
+                                self.disp.img.blit(self.disp.glyph(chr(code), self.disp.text_color, (r, g, b)), (xx * 8, yy * 8))
+                    self.disp.refresh()
+                return pc + 1
+            if kw == 'SCROLL':
+                vals, _ = parse_expr_list(toks, 1)
+                dx, dy = [int(self.ev(env, v)) for v in vals[:2]]
+                # テキストVRAMだけを文字単位で相対移動 (実機確認済み)
+                old = self.disp.tvram
+                new = [[32] * 64 for _ in range(30)]
+                for yy in range(30):
+                    for xx in range(64):
+                        nx, ny = xx + dx, yy + dy
+                        if 0 <= nx < 64 and 0 <= ny < 30:
+                            new[ny][nx] = old[yy][xx]
+                self.disp.tvram = new
+                # テキスト領域を再描画 (グラフィックはそのままが理想だが
+                # 単一画面のためテキスト行だけ描き直す)
+                for yy in range(self.disp.text_rows):
+                    for xx in range(self.disp.text_width):
+                        code = new[yy][xx]
+                        if code == 32 and old[yy][xx] == 32:
+                            continue
+                        self.disp._rect(xx * 8, yy * 8, xx * 8 + 7, yy * 8 + 7, self.disp.color(8))
+                        if code != 32:
+                            self.disp.img.blit(self.disp.glyph(chr(code), self.disp.text_color), (xx * 8, yy * 8))
+                self.disp.refresh()
+                return pc + 1
             if kw == 'CLS':
                 self.disp.tvram = [[32] * 64 for _ in range(30)]
-                self.disp.gcls(8)
+                if self.disp.graphic_mode:
+                    self.disp.gcls(8)
+                else:
+                    self.disp.img.fill(self.disp.bgcolor)
                 self.disp.text_x = 0
                 self.disp.text_y = 0
                 self.disp.refresh()
@@ -2514,14 +2570,21 @@ class Interpreter:
                 full, _v = self.fs_resolve(path) if path else ('', '')
                 self.disp.play_wave(full if path else '', start)
                 return pc + 1
-            if kw == 'DELAYMS':
+            if kw in ('DELAYMS', 'DELAYUS'):
                 vals, _ = parse_expr_list(toks, 1)
-                ms = int(self.ev(env, vals[0])) if vals else 0
+                v = int(self.ev(env, vals[0])) if vals else 0
                 if not os.environ.get('KMFAST'):
                     self.disp.refresh(force=True)
-                    self.disp.pump(ms/1000)
+                    self.disp.pump(v/1000 if kw == 'DELAYMS' else v/1000000)
                 return pc + 1
-            if kw == 'USEGRAPHIC' or kw in ('OUT', 'OUT8H', 'OUT8L', 'OUT16', 'PWM', 'I2C', 'I2CWRITE', 'I2CWRITEDATA', 'I2CREADDATA', 'SPI', 'SPIWRITE', 'SPIWRITEDATA', 'SPIREADDATA', 'SPISWAPDATA', 'USEPCG', 'SYSTEM'):
+            if kw == 'USEGRAPHIC':
+                self.disp.graphic_mode = True
+                # 実機ではUSEGRAPHICでテキスト画面がクリアされる
+                self.disp.tvram = [[32] * 64 for _ in range(30)]
+                self.disp.text_x = 0
+                self.disp.text_y = 0
+                return pc + 1
+            if kw in ('OUT', 'OUT8H', 'OUT8L', 'OUT16', 'PWM', 'I2C', 'I2CWRITE', 'I2CWRITEDATA', 'I2CREADDATA', 'SPI', 'SPIWRITE', 'SPIWRITEDATA', 'SPIREADDATA', 'SPISWAPDATA', 'USEPCG', 'SYSTEM'):
                 return pc + 1
             if kw == 'END':
                 raise EndExc()
@@ -2693,6 +2756,12 @@ class Interpreter:
                 self.disp.print_text(s, newline=not trailing_semi)
                 return pc + 1
             if kw == 'VAR':
+                return pc + 1
+            if kw == 'LET':
+                return self.exec_assign_or_call(env, toks[1:], pc)
+            if kw == 'FPUTC':
+                vals, _ = parse_expr_list(toks, 1)
+                self.call_func(env, 'FPUTC', vals)
                 return pc + 1
         # assignment or method call statement
         return self.exec_assign_or_call(env, toks, pc)
@@ -2924,7 +2993,7 @@ class Interpreter:
             if vals:
                 self.disp.play_music(str(self.ev(env, vals[0])))
             return pc + 1
-        if first[0] == 'name' and first[1] in ('PLAY',) + ('OUT', 'OUT8H', 'OUT8L', 'OUT16', 'PWM', 'I2C', 'I2CWRITE', 'I2CWRITEDATA', 'I2CREADDATA', 'SPI', 'SPIWRITE', 'SPIWRITEDATA', 'SPIREADDATA', 'SPISWAPDATA', 'USEPCG', 'SYSTEM', 'DELAYMS'):
+        if first[0] == 'name' and first[1] in ('PLAY',) + ('OUT', 'OUT8H', 'OUT8L', 'OUT16', 'PWM', 'I2C', 'I2CWRITE', 'I2CWRITEDATA', 'I2CREADDATA', 'SPI', 'SPIWRITE', 'SPIWRITEDATA', 'SPIREADDATA', 'SPISWAPDATA', 'USEPCG', 'SYSTEM'):
             return pc + 1
         if first == ('name', 'POKE'):
             vals, _ = parse_expr_list(toks, 1)
@@ -2992,7 +3061,8 @@ class Interpreter:
         if first[0] == 'name' and first[1] in ('PSET', 'CLS', 'WAIT', 'USEGRAPHIC', 'WIDTH',
                 'RESTORE', 'PCG', 'FOPEN', 'FCLOSE', 'FILE', 'FPRINT', 'FPUT', 'FSEEK',
                 'SETDIR', 'FRENAME', 'MKDIR', 'PLAYWAVE', 'USETIMER', 'TIMER', 'CORETIMER',
-                'INTERRUPT', 'TCPSERVER', 'NTP', 'SETTIME'):
+                'INTERRUPT', 'TCPSERVER', 'NTP', 'SETTIME', 'POKE16', 'POKE32', 'FGET', 'DELETE', 'DELAYMS', 'DELAYUS',
+                'FREMOVE', 'FPUTC', 'VAR', 'USECLASS', 'REM', 'LET', 'BGCOLOR', 'SCROLL'):
             return self.exec_stmt(env, pc, gosub_stack, for_stack, toks_override=toks)
         self.exec_assign_or_call(env, toks, pc)
         return pc + 1
