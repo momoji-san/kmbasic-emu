@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-KM-BASIC-Emu Ver. 1.0e
+KM-BASIC-Emu Ver. 1.0f
 MachiKania KM-BASIC (KM-1512 / MachiKania Ver. 1.7) のプログラムを
 Windows / Linux 上でエミュレートして実行するインタプリタ。
 画面表示・キーボード入力・ファイル操作・音・タイマー割り込み・
@@ -160,7 +160,7 @@ class Display:
     def _open_window(self):
         pygame = self.pg
         self.screen = pygame.display.set_mode((W * self.scale, H * self.scale))
-        pygame.display.set_caption('KM-BASIC-Emu Ver. 1.0e    ' + getattr(self, 'title_file', ''))
+        pygame.display.set_caption('KM-BASIC-Emu Ver. 1.0f    ' + getattr(self, 'title_file', ''))
         self.refresh(force=True, always=True)
 
     def poll_events(self):
@@ -761,6 +761,7 @@ class Program:
         self.labels = {}
         self.cdata = {}      # label -> bytes
         self.cdata_order = []
+        self.cdata_stream = []  # (stmt位置, bytes) DATA列への挿入用
         i = 0
         cur_label = None
         while i < len(raw_lines):
@@ -776,9 +777,21 @@ class Program:
                 while data.endswith(',') and i < len(raw_lines):
                     data += raw_lines[i].strip()
                     i += 1
-                vals = [int(v) for v in data.rstrip(',').split(',') if v.strip()]
+                vals = []
+                for v in data.rstrip(',').split(','):
+                    v = v.strip()
+                    if not v:
+                        continue
+                    if v.startswith('$'):
+                        vals.append(int(v[1:], 16))
+                    elif v.lower().startswith('0x'):
+                        vals.append(int(v, 16))
+                    else:
+                        vals.append(int(v, 10))
+                b = bytes(v & 255 for v in vals)
                 if cur_label:
-                    self.cdata[cur_label] = bytes(v & 255 for v in vals)
+                    self.cdata[cur_label] = b
+                self.cdata_stream.append((len(self.stmts), b))
                 continue
             if up.startswith('DATA') and line.rstrip().endswith(','):
                 # DATA継続行 (末尾カンマ) を集める
@@ -820,7 +833,18 @@ class Program:
                     cur += ch
             parts.append(cur)
             return parts
+        # DATAとCDATAは実機では一つのデータ列 (READ/CREAD共通)
+        cdata_at = {}
+        for pos, b in self.cdata_stream:
+            cdata_at.setdefault(pos, []).extend(b)
+        label_pos = {}
+        for name, idx in self.labels.items():
+            label_pos.setdefault(idx, []).append(name)
         for i, (text, _ln) in enumerate(self.stmts):
+            if i in cdata_at:
+                self.data_values.extend(cdata_at[i])
+            for name in label_pos.get(i, []):
+                self.data_label_index[name] = len(self.data_values)
             m = re.match(r'DATA\s+(.+)', text, re.I)
             if m:
                 for v in split_data(m.group(1)):
@@ -832,15 +856,8 @@ class Program:
                         self.data_values.append(int(v[1:], 16) if v.startswith('$') else int(v, 16) if v.lower().startswith('0x') else int(v, 10))
                     except ValueError:
                         self.data_values.append(0)
-        for name, idx in self.labels.items():
-            cnt = 0
-            for i, (text, _ln) in enumerate(self.stmts):
-                if i <= idx:
-                    if re.match(r'DATA\s+', text, re.I):
-                        cnt += len(split_data(text.split(None, 1)[1]))
-                    continue
-                break
-            self.data_label_index[name] = cnt
+        if len(self.stmts) in cdata_at:
+            self.data_values.extend(cdata_at[len(self.stmts)])
         self._ast_cache = {}
 
     def _match_blocks(self):
@@ -1809,10 +1826,20 @@ class Interpreter:
                 vk = int(args[0])
                 pg = self.disp.pg
                 pressed = pg.key.get_pressed()
-                keymap2 = {0xA0:pg.K_LSHIFT,0xA1:pg.K_RSHIFT,0x25:pg.K_LEFT,0x26:pg.K_UP,0x27:pg.K_RIGHT,0x28:pg.K_DOWN}
+                keymap2 = {0x08:pg.K_BACKSPACE,0x09:pg.K_TAB,0x0D:pg.K_RETURN,
+                           0x10:pg.K_LSHIFT,0x11:pg.K_LCTRL,0x12:pg.K_LALT,
+                           0x1B:pg.K_ESCAPE,0x20:pg.K_SPACE,
+                           0x21:pg.K_PAGEUP,0x22:pg.K_PAGEDOWN,0x23:pg.K_END,
+                           0x24:pg.K_HOME,0x25:pg.K_LEFT,0x26:pg.K_UP,
+                           0x27:pg.K_RIGHT,0x28:pg.K_DOWN,0x2D:pg.K_INSERT,
+                           0x2E:pg.K_DELETE,0xA0:pg.K_LSHIFT,0xA1:pg.K_RSHIFT,
+                           0xA2:pg.K_LCTRL,0xA3:pg.K_RCTRL,0xA4:pg.K_LALT,
+                           0xA5:pg.K_RALT}
+                for n in range(1,13): keymap2[0x6F+n] = getattr(pg,'K_F%d'%n)
                 k = keymap2.get(vk)
                 if k is not None: return 1 if pressed[k] else 0
                 if 65<=vk<=90: return 1 if pressed[getattr(pg,'K_'+chr(vk).lower())] else 0
+                if 48<=vk<=57: return 1 if pressed[getattr(pg,'K_'+chr(vk))] else 0
                 return 0
             q = getattr(self.disp,'key_queue',[])
             return (q[0]>>8)&255 if q else 0
@@ -3255,7 +3282,7 @@ def main():
     disp = Display(headless=headless, scale=scale, frameskip=frameskip, mode=mode)
     disp.title_file = os.path.basename(path + ('.BAS' if not os.path.exists(path) and os.path.exists(path + '.BAS') else ''))
     if disp.screen:
-        disp.pg.display.set_caption('KM-BASIC-Emu Ver. 1.0e    ' + disp.title_file)
+        disp.pg.display.set_caption('KM-BASIC-Emu Ver. 1.0f    ' + disp.title_file)
     interp = Interpreter(disp)
     if '--keys' in args:
         # 例: --keys 5:16,10:0,12:8  (WAIT回数:キー値)
