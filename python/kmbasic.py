@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-KM-BASIC-Emu Ver. 1.0f
+KM-BASIC-Emu Ver. 1.1
 MachiKania KM-BASIC (KM-1512 / MachiKania Ver. 1.7) のプログラムを
 Windows / Linux 上でエミュレートして実行するインタプリタ。
 画面表示・キーボード入力・ファイル操作・音・タイマー割り込み・
@@ -115,6 +115,9 @@ class Display:
         self.tvram = [[32] * 64 for _ in range(30)]
         self.pcg = {}
         self.screen = None
+        self.led = None
+        self.display_off = False
+        self.title_file = ''
         self.pg = None
         self.closed = False
         self._font_cache = {}
@@ -157,10 +160,18 @@ class Display:
         self._music_key = 49
         self._music_segments = []  # (終了時刻, 音符数, 開始時刻)
 
+    def update_title(self):
+        if not self.screen:
+            return
+        t = 'KM-BASIC-Emu Ver. 1.1    ' + getattr(self, 'title_file', '')
+        if getattr(self, 'led', None) is not None:
+            t += '    LED : \u25ef [ON]' if self.led else '    LED : \u2b24 [OFF]'
+        self.pg.display.set_caption(t)
+
     def _open_window(self):
         pygame = self.pg
         self.screen = pygame.display.set_mode((W * self.scale, H * self.scale))
-        pygame.display.set_caption('KM-BASIC-Emu Ver. 1.0f    ' + getattr(self, 'title_file', ''))
+        self.update_title()
         self.refresh(force=True, always=True)
 
     def poll_events(self):
@@ -202,6 +213,10 @@ class Display:
 
     def refresh(self, force=False, always=False):
         if self.headless or not self.screen:
+            return
+        if getattr(self, 'display_off', False):
+            self._dirty = True
+            self.poll_events()
             return
         if not force:
             self._dirty = True
@@ -653,6 +668,7 @@ class Display:
         self.text_y = self.text_rows - 1
 
     def hit_any_key(self):
+        self.display_off = False
         self.print_text('')
         self.print_text('Hit Any Key')
         if self.headless or not self.screen:
@@ -1129,6 +1145,9 @@ class Interpreter:
         self.send_queue = bytearray()
         self.wifierr = 0
         self.clock_offset = 0.0
+        self.sys_clock_hz = 125000000 if display.mode == 'P' else 157500000
+        self.sys_baud_mmc = 10000000
+        self.sys_baud_lcd = 50000000 if display.mode == 'P' else 0
         self.sock_eof = False
 
     # ---- network (Pico W Wi-Fi client commands) ----
@@ -1298,6 +1317,29 @@ class Interpreter:
         if self.accept_queue:
             return self.accept_queue.pop(0)
         return 0
+
+
+    def system_statement(self, env, toks):
+        vals, _ = parse_expr_list(toks, 1)
+        if len(vals) < 2:
+            return
+        code = int(self.ev(env, vals[0]))
+        x = int(self.ev(env, vals[1]))
+        if code == 201:
+            self.disp.led = bool(x)
+            self.disp.update_title()
+        elif code == 200 and self.disp.mode == 'PU':
+            # Type PU: display stop/start. Freeze window updates while stopped.
+            self.disp.display_off = (x == 0)
+            if not self.disp.display_off:
+                self.disp.refresh(force=True, always=True)
+        elif code == 50:
+            self.sys_clock_hz = x
+        elif code == 57:
+            self.sys_baud_mmc = x
+        elif code == 58:
+            self.sys_baud_lcd = x
+        # 51 (voltage) and 252 (free; bump allocator) need no PC action.
 
     def alloc(self, n):
         addr = self.mem_ptr
@@ -1555,6 +1597,28 @@ class Interpreter:
             n = int(args[0])
             if n == 2:
                 return self.alloc_string('KM-1512')
+            if n == 4:
+                return getattr(self, 'sys_clock_hz', 0)
+            if n == 6:
+                return 192
+            if n == 5:
+                return self.alloc_string('pico_ili9341.h' if self.disp.mode == 'P' else 'pico_ntsc.h')
+            if n == 7:
+                return 12
+            if n == 30:
+                return 0
+            if n == 40:
+                return 1
+            if n == 55:
+                return getattr(self, 'sys_baud_mmc', 10000000)
+            if n == 56:
+                return getattr(self, 'sys_baud_lcd', 0)
+            if n in (250, 251):
+                size = int(args[1]) if len(args) > 1 else 0
+                addr = self.alloc(max(0, size))
+                if n == 250 and size > 0:
+                    self.mem[addr:addr + size] = b'\x00' * size
+                return addr
             if n == 26:
                 return self.disp.text_x
             if n == 27:
@@ -2616,7 +2680,10 @@ class Interpreter:
                 self.disp.text_x = 0
                 self.disp.text_y = 0
                 return pc + 1
-            if kw in ('OUT', 'OUT8H', 'OUT8L', 'OUT16', 'PWM', 'I2C', 'I2CWRITE', 'I2CWRITEDATA', 'I2CREADDATA', 'SPI', 'SPIWRITE', 'SPIWRITEDATA', 'SPIREADDATA', 'SPISWAPDATA', 'USEPCG', 'SYSTEM'):
+            if kw == 'SYSTEM':
+                self.system_statement(env, toks)
+                return pc + 1
+            if kw in ('OUT', 'OUT8H', 'OUT8L', 'OUT16', 'PWM', 'I2C', 'I2CWRITE', 'I2CWRITEDATA', 'I2CREADDATA', 'SPI', 'SPIWRITE', 'SPIWRITEDATA', 'SPIREADDATA', 'SPISWAPDATA', 'USEPCG'):
                 return pc + 1
             if kw == 'END':
                 raise EndExc()
@@ -3025,7 +3092,10 @@ class Interpreter:
             if vals:
                 self.disp.play_music(str(self.ev(env, vals[0])))
             return pc + 1
-        if first[0] == 'name' and first[1] in ('PLAY',) + ('OUT', 'OUT8H', 'OUT8L', 'OUT16', 'PWM', 'I2C', 'I2CWRITE', 'I2CWRITEDATA', 'I2CREADDATA', 'SPI', 'SPIWRITE', 'SPIWRITEDATA', 'SPIREADDATA', 'SPISWAPDATA', 'USEPCG', 'SYSTEM'):
+        if first == ('name', 'SYSTEM'):
+            self.system_statement(env, toks)
+            return pc + 1
+        if first[0] == 'name' and first[1] in ('PLAY',) + ('OUT', 'OUT8H', 'OUT8L', 'OUT16', 'PWM', 'I2C', 'I2CWRITE', 'I2CWRITEDATA', 'I2CREADDATA', 'SPI', 'SPIWRITE', 'SPIWRITEDATA', 'SPIREADDATA', 'SPISWAPDATA', 'USEPCG'):
             return pc + 1
         if first == ('name', 'POKE'):
             vals, _ = parse_expr_list(toks, 1)
@@ -3282,7 +3352,7 @@ def main():
     disp = Display(headless=headless, scale=scale, frameskip=frameskip, mode=mode)
     disp.title_file = os.path.basename(path + ('.BAS' if not os.path.exists(path) and os.path.exists(path + '.BAS') else ''))
     if disp.screen:
-        disp.pg.display.set_caption('KM-BASIC-Emu Ver. 1.0f    ' + disp.title_file)
+        disp.update_title()
     interp = Interpreter(disp)
     if '--keys' in args:
         # 例: --keys 5:16,10:0,12:8  (WAIT回数:キー値)

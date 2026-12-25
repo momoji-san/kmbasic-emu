@@ -1,5 +1,5 @@
-## Ver. 1.0f
+## Ver. 1.1
 
-- CDATAの0x表記に対応
-- DATAとCDATAを一つのデータ列として読めるように修正
-- INKEY(キーコード)でEnter・Space・Esc・数字・Fキー等が読めなかった問題を修正
+- SYSTEM 201,x で設定したPicoのオンボードLEDの ON/OFF をウインドウタイトルに表示
+- SYSTEM(4)・SYSTEM(6)など、SYSTEM関数・SYSTEM文の未対応分を追加。
+  SYSTEM(4)の初期値は Pモード: 125000000  PUモード: 157500000
