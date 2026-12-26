@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-KM-BASIC-Emu Ver. 1.1
-MachiKania KM-BASIC (KM-1512 / MachiKania Ver. 1.7) のプログラムを
+KM-BASIC-Emu Ver. 1.2
+MachiKania KM-BASIC (KM-1514 / MachiKania Ver. 1.7.2) のプログラムを
 Windows / Linux 上でエミュレートして実行するインタプリタ。
 画面表示・キーボード入力・ファイル操作・音・タイマー割り込み・
 ネットワーク (クライアント/サーバー) に対応。
@@ -163,7 +163,7 @@ class Display:
     def update_title(self):
         if not self.screen:
             return
-        t = 'KM-BASIC-Emu Ver. 1.1    ' + getattr(self, 'title_file', '')
+        t = 'KM-BASIC-Emu Ver. 1.2    ' + getattr(self, 'title_file', '')
         if getattr(self, 'led', None) is not None:
             t += '    LED : \u25ef [ON]' if self.led else '    LED : \u2b24 [OFF]'
         self.pg.display.set_caption(t)
@@ -1060,6 +1060,8 @@ class ReturnExc(Exception):
         self.value = value
 class EndExc(Exception):
     pass
+class RebootExc(Exception):
+    pass
 
 class Env:
     def __init__(self, interp, prog, instance=None, args=None):
@@ -1321,9 +1323,13 @@ class Interpreter:
 
     def system_statement(self, env, toks):
         vals, _ = parse_expr_list(toks, 1)
-        if len(vals) < 2:
+        if len(vals) < 1:
             return
         code = int(self.ev(env, vals[0]))
+        if code == 202:
+            raise RebootExc()
+        if len(vals) < 2:
+            return
         x = int(self.ev(env, vals[1]))
         if code == 201:
             self.disp.led = bool(x)
@@ -1596,13 +1602,15 @@ class Interpreter:
         if name == 'SYSTEM':
             n = int(args[0])
             if n == 2:
-                return self.alloc_string('KM-1512')
+                return self.alloc_string('KM-1514')
             if n == 4:
                 return getattr(self, 'sys_clock_hz', 0)
             if n == 6:
                 return 192
             if n == 5:
                 return self.alloc_string('pico_ili9341.h' if self.disp.mode == 'P' else 'pico_ntsc.h')
+            if n == 202:
+                raise RebootExc()
             if n == 7:
                 return 12
             if n == 30:
@@ -1677,8 +1685,8 @@ class Interpreter:
         if name == 'SYSTEM$':
             n = int(args[0])
             if n == 0: return 'Phyllosoma' if self.disp.mode == 'P' else 'Puerulus'
-            if n == 1: return '1.7'
-            if n == 2: return 'KM-1512'
+            if n == 1: return '1.7.2'
+            if n == 2: return 'KM-1514'
             return ''
         if name == 'GETDIR$':
             return getattr(self,'fs_cwd','/')
@@ -2354,7 +2362,7 @@ class Interpreter:
                         except ReturnExc:
                             continue
                     break
-            except EndExc:
+            except (EndExc, RebootExc):
                 raise
             except Exception as e:
                 raise RuntimeError(f'line {lineno}: {text} -> {e}')
@@ -3369,8 +3377,13 @@ def main():
         print(f'ファイルが見つかりません: {path}')
         return
     prog = Program(path)
+    reboot = False
     try:
         interp.run(prog)
+    except RebootExc:
+        # SYSTEM(202): hardware reboot. On PC, end the program and
+        # close the pygame window (no Hit Any Key).
+        reboot = True
     except KeyboardInterrupt:
         pass
     except Exception as e:
@@ -3386,7 +3399,8 @@ def main():
         disp.pg.image.save(surf, screenshot)
         print('saved', screenshot)
         return
-    disp.hit_any_key()
+    if not reboot:
+        disp.hit_any_key()
     if disp.screen:
         disp._close()
 

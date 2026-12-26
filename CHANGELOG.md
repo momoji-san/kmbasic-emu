@@ -1,5 +1,5 @@
-## Ver. 1.1
+## Ver. 1.2
 
-- SYSTEM 201,x で設定したPicoのオンボードLEDの ON/OFF をウインドウタイトルに表示
-- SYSTEM(4)・SYSTEM(6)など、SYSTEM関数・SYSTEM文の未対応分を追加。
-  SYSTEM(4)の初期値は Pモード: 125000000  PUモード: 157500000
+- MachiKania Ver. 1.7.2（KM-1514）に対応
+- SYSTEM(202)でリブート（プログラム終了してウインドウを閉じる）
+- SYSTEM$(1)は"1.7.2"、SYSTEM$(2)は"KM-1514"を返す
