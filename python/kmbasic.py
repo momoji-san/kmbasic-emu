@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-KM-BASIC-Emu Ver. 1.2
+KM-BASIC-Emu Ver. 1.2a
 MachiKania KM-BASIC (KM-1514 / MachiKania Ver. 1.7.2) のプログラムを
 Windows / Linux 上でエミュレートして実行するインタプリタ。
 画面表示・キーボード入力・ファイル操作・音・タイマー割り込み・
@@ -163,7 +163,7 @@ class Display:
     def update_title(self):
         if not self.screen:
             return
-        t = 'KM-BASIC-Emu Ver. 1.2    ' + getattr(self, 'title_file', '')
+        t = 'KM-BASIC-Emu Ver. 1.2a    ' + getattr(self, 'title_file', '')
         if getattr(self, 'led', None) is not None:
             t += '    LED : \u25ef [ON]' if self.led else '    LED : \u2b24 [OFF]'
         self.pg.display.set_caption(t)
@@ -833,6 +833,13 @@ class Program:
                         self.cdata_order.append(cur_label)
                 self.stmts.append((part, lineno))
         self._match_blocks()
+        self.declared_vars = set()
+        for text, _ln in self.stmts:
+            m = re.match(r'(?:USEVAR|VAR|FIELD|STATIC)\s+(?:(?:PUBLIC|PRIVATE)\s+)?(.+)', text, re.I)
+            if m:
+                for n in m.group(1).split(','):
+                    n = n.strip().upper().rstrip('$#')
+                    if n: self.declared_vars.add(n)
         # DATA値とラベル位置
         self.data_values = []
         self.data_label_index = {}
@@ -943,6 +950,7 @@ class ExprParser:
             return node
         start = self.pos
         node = self.parse_or()
+        check_expr_types(node)
         _PARSE_CACHE[(id(self.toks), start)] = (node, self.pos - start, self.toks)
         return node
     def parse_or(self):
@@ -1046,6 +1054,50 @@ class ExprParser:
         self.expect_op(')')
         return args
 
+
+def check_expr_types(node):
+    """実機同様、整数と実数の混在演算はSyntax error。
+    数値リテラルはどちらの型にもなれる。INT()は実数、FLOAT#()は整数が引数。"""
+    kind = node[0]
+    if kind == 'lit':
+        if isinstance(node[1], str): return 'str'
+        return 'float' if isinstance(node[1], float) else 'num'
+    if kind == 'var':
+        if node[1].endswith('#'): return 'float'
+        if node[1].endswith('$'): return 'str'
+        return 'int'
+    if kind in ('neg', 'not'):
+        return check_expr_types(node[1])
+    if kind == 'bin':
+        a = check_expr_types(node[2]); b = check_expr_types(node[3])
+        if {a, b} == {'int', 'float'}:
+            raise SyntaxError('integer and float cannot be mixed (use INT()/FLOAT#())')
+        if 'float' in (a, b): return 'float'
+        if 'str' in (a, b): return 'str'
+        return 'int' if 'int' in (a, b) else 'num'
+    if kind == 'call':
+        name, args = node[1], node[2]
+        atypes = [check_expr_types(a) for a in args]
+        if name == 'INT' and atypes and atypes[0] == 'int':
+            raise SyntaxError('INT() requires a float argument')
+        if name == 'FLOAT#' and atypes and atypes[0] == 'float':
+            raise SyntaxError('FLOAT#() requires an integer argument')
+        if name.endswith('#'): return 'float'
+        if name.endswith('$'): return 'str'
+        return 'int'
+    if kind in ('method', 'staticmethod'):
+        for a in node[3]: check_expr_types(a)
+        m = node[2]
+        if m.endswith('#'): return 'float'
+        if m.endswith('$'): return 'str'
+        return 'int'
+    if kind in ('field', 'staticfield'):
+        m = node[2]
+        if m.endswith('#'): return 'float'
+        if m.endswith('$'): return 'str'
+        return 'int'
+    return 'int'
+
 def parse_expr_list(toks, pos=0):
     p = ExprParser(toks, pos)
     vals = [p.parse()]
@@ -1063,6 +1115,8 @@ class EndExc(Exception):
 class RebootExc(Exception):
     pass
 
+_BUILTIN_FUNCS = frozenset(['ABS', 'ARGS', 'ASC', 'CORETIMER', 'CREAD', 'DATAADDRESS', 'DRAWCOUNT', 'FEOF', 'FGET', 'FGETC', 'FINFO', 'FLEN', 'FOPEN', 'FPUT', 'FPUTC', 'FREMOVE', 'FRENAME', 'GCOLOR', 'HTTPD', 'INKEY', 'INT', 'KEYS', 'LEN', 'MKDIR', 'MUSIC', 'NEW', 'NTP', 'PEEK', 'PLAYWAVE', 'POKE', 'READ', 'READKEY', 'RND', 'SETDIR', 'SGN', 'STRNCMP', 'SYSTEM', 'TCPACCEPT', 'TCPCLIENT', 'TCPCLOSE', 'TCPRECEIVE', 'TCPSEND', 'TCPSERVER', 'TCPSTATUS', 'TIMER', 'TLSCLIENT', 'TVRAM', 'VAL', 'WIFIERR', 'FLOAT#', 'SIN#', 'COS#', 'TAN#', 'ASIN#', 'ACOS#', 'ATAN#', 'ATAN2#', 'SQRT#', 'EXP#', 'LOG#', 'LOG10#', 'FABS#', 'FLOOR#', 'FMOD#', 'MODF#', 'READ#', 'GOSUB', 'GOSUB#', 'GOSUB$', 'HEX$', 'DEC$', 'CHR$', 'ARGS$', 'SYSTEM$', 'GETDIR$', 'FINPUT$', 'FFIND$', 'FINFO$', 'INPUT$', 'DNS$', 'IFCONFIG$', 'WIFIERR$', 'STRFTIME$', 'GETTIME$', 'READ$', 'SPRINTF$', 'IN', 'IN8H', 'IN8L', 'IN16', 'ANALOG', 'I2CREAD', 'I2CERROR', 'SPIREAD', 'SPISWAP', 'SERIALIN', 'POINT', 'PEEK16', 'PEEK32', 'POKE16', 'POKE32', 'STRCMP', 'DELAYMS', 'DELAYUS'])
+
 class Env:
     def __init__(self, interp, prog, instance=None, args=None):
         self.interp = interp
@@ -1071,7 +1125,20 @@ class Env:
         self.arrays = {}
         self.instance = instance      # (classname, fields dict) or None
         self.args = args or []
+    def _check_declared(self, name):
+        base = name[:-1] if name[-1:] in ('$', '#') else name
+        if len(base) < 2 or base in self.prog.declared_vars:
+            return
+        if any(k.rstrip('$#') == base for k in self.vars):
+            return
+        if self.instance and any(k.rstrip('$#') == base for k in self.instance[1]):
+            return
+        if base in self.arrays:
+            return
+        raise SyntaxError(f'USEVAR required for variable {base}')
     def get_var(self, name):
+        if name not in _BUILTIN_FUNCS:
+            self._check_declared(name)
         if name in self.vars:
             return self.vars[name]
         if not name.endswith('$'):
@@ -1107,6 +1174,7 @@ class Env:
             return self.arrays[name][1][1]
         return 0
     def set_var(self, name, value):
+        self._check_declared(name)
         if name.endswith('#') and isinstance(value, (int, float)):
             import struct
             value = struct.unpack('<f', struct.pack('<f', float(value)))[0]
@@ -2806,11 +2874,9 @@ class Interpreter:
                 self.disp.pal[n & 255] = (r, g, b)
                 return pc + 1
             if kw == 'GCLS':
-                c = 8
                 if len(toks) > 2:
-                    p = ExprParser(toks, 1)
-                    c = int(self.ev(env, p.parse()))
-                self.disp.gcls(c)
+                    raise SyntaxError('GCLS takes no argument')
+                self.disp.gcls(8)
                 return pc + 1
             if kw in ('BOXFILL', 'LINE', 'CIRCLE', 'CIRCLEFILL'):
                 self.exec_graphics(env, toks, kw)
@@ -2884,6 +2950,7 @@ class Interpreter:
         p = ExprParser(toks, 1)
         while True:
             name = p.next()[1]
+            env._check_declared(name)
             p.expect_op('(')
             dims = []
             while True:
@@ -3164,7 +3231,9 @@ class Interpreter:
             if first[1] == 'POINT':
                 self.disp.point = (v[0], v[1])
             elif first[1] == 'GCLS':
-                self.disp.gcls(v[0] if v else 8)
+                if v:
+                    raise SyntaxError('GCLS takes no argument')
+                self.disp.gcls(8)
             else:
                 self.disp.pal[v[0] & 255] = (v[1], v[2], v[3])
             return pc + 1
