@@ -4,7 +4,7 @@ MachiKania の KM-BASIC プログラムを Windows / Linux 上でエミュレー
 PC上でMachiKania(KM-BASIC) のプログラミング・検証ができることを目的にしています。  
 
 表示には pygame を使います 。  
-現在実装している機能のKM-BASICの対応バージョンは KM-1512(MachiKania Ver. 1.7) です。  
+実装している機能はKM-BASICの対応バージョン KM-1512(MachiKania Ver. 1.7) 以降の Type P/PU です。  
 （実装している機能の詳細は「対応範囲」を参照）
 
 <img width="450" height="330" alt="image" src="https://github.com/user-attachments/assets/e1b4f5e3-8155-4c4d-8eca-955a921221c2" />
