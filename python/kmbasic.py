@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-KM-BASIC-Emu Ver. 1.2a
+KM-BASIC-Emu Ver. 1.2b
 MachiKania KM-BASIC (KM-1514 / MachiKania Ver. 1.7.2) のプログラムを
 Windows / Linux 上でエミュレートして実行するインタプリタ。
 画面表示・キーボード入力・ファイル操作・音・タイマー割り込み・
@@ -163,7 +163,7 @@ class Display:
     def update_title(self):
         if not self.screen:
             return
-        t = 'KM-BASIC-Emu Ver. 1.2a    ' + getattr(self, 'title_file', '')
+        t = 'KM-BASIC-Emu Ver. 1.2b    ' + getattr(self, 'title_file', '')
         if getattr(self, 'led', None) is not None:
             t += '    LED : \u25ef [ON]' if self.led else '    LED : \u2b24 [OFF]'
         self.pg.display.set_caption(t)
@@ -1115,7 +1115,7 @@ class EndExc(Exception):
 class RebootExc(Exception):
     pass
 
-_BUILTIN_FUNCS = frozenset(['ABS', 'ARGS', 'ASC', 'CORETIMER', 'CREAD', 'DATAADDRESS', 'DRAWCOUNT', 'FEOF', 'FGET', 'FGETC', 'FINFO', 'FLEN', 'FOPEN', 'FPUT', 'FPUTC', 'FREMOVE', 'FRENAME', 'GCOLOR', 'HTTPD', 'INKEY', 'INT', 'KEYS', 'LEN', 'MKDIR', 'MUSIC', 'NEW', 'NTP', 'PEEK', 'PLAYWAVE', 'POKE', 'READ', 'READKEY', 'RND', 'SETDIR', 'SGN', 'STRNCMP', 'SYSTEM', 'TCPACCEPT', 'TCPCLIENT', 'TCPCLOSE', 'TCPRECEIVE', 'TCPSEND', 'TCPSERVER', 'TCPSTATUS', 'TIMER', 'TLSCLIENT', 'TVRAM', 'VAL', 'WIFIERR', 'FLOAT#', 'SIN#', 'COS#', 'TAN#', 'ASIN#', 'ACOS#', 'ATAN#', 'ATAN2#', 'SQRT#', 'EXP#', 'LOG#', 'LOG10#', 'FABS#', 'FLOOR#', 'FMOD#', 'MODF#', 'READ#', 'GOSUB', 'GOSUB#', 'GOSUB$', 'HEX$', 'DEC$', 'CHR$', 'ARGS$', 'SYSTEM$', 'GETDIR$', 'FINPUT$', 'FFIND$', 'FINFO$', 'INPUT$', 'DNS$', 'IFCONFIG$', 'WIFIERR$', 'STRFTIME$', 'GETTIME$', 'READ$', 'SPRINTF$', 'IN', 'IN8H', 'IN8L', 'IN16', 'ANALOG', 'I2CREAD', 'I2CERROR', 'SPIREAD', 'SPISWAP', 'SERIALIN', 'POINT', 'PEEK16', 'PEEK32', 'POKE16', 'POKE32', 'STRCMP', 'DELAYMS', 'DELAYUS'])
+_BUILTIN_FUNCS = frozenset(['ABS', 'ARGS', 'ASC', 'CORETIMER', 'CREAD', 'DATAADDRESS', 'DRAWCOUNT', 'FEOF', 'FGET', 'FGETC', 'FINFO', 'FLEN', 'FOPEN', 'FPUT', 'FPUTC', 'FREMOVE', 'FRENAME', 'GCOLOR', 'HTTPD', 'INKEY', 'INT', 'KEYS', 'LEN', 'MKDIR', 'MUSIC', 'NEW', 'NTP', 'PEEK', 'PLAYWAVE', 'POKE', 'READ', 'READKEY', 'RND', 'SETDIR', 'SGN', 'STRNCMP', 'SYSTEM', 'TCPACCEPT', 'TCPCLIENT', 'TCPCLOSE', 'TCPRECEIVE', 'TCPSEND', 'TCPSERVER', 'TCPSTATUS', 'TIMER', 'TLSCLIENT', 'TVRAM', 'VAL', 'WIFIERR', 'FLOAT#', 'SIN#', 'COS#', 'TAN#', 'ASIN#', 'ACOS#', 'ATAN#', 'ATAN2#', 'SQRT#', 'EXP#', 'LOG#', 'LOG10#', 'FABS#', 'FLOOR#', 'FMOD#', 'MODF#', 'READ#', 'GOSUB', 'GOSUB#', 'GOSUB$', 'HEX$', 'DEC$', 'CHR$', 'ARGS$', 'ARGS#', 'SYSTEM$', 'GETDIR$', 'FINPUT$', 'FFIND$', 'FINFO$', 'INPUT$', 'DNS$', 'IFCONFIG$', 'WIFIERR$', 'STRFTIME$', 'GETTIME$', 'READ$', 'SPRINTF$', 'IN', 'IN8H', 'IN8L', 'IN16', 'ANALOG', 'I2CREAD', 'I2CERROR', 'SPIREAD', 'SPISWAP', 'SERIALIN', 'POINT', 'PEEK16', 'PEEK32', 'POKE16', 'POKE32', 'STRCMP', 'DELAYMS', 'DELAYUS', 'VAL#', 'POW#', 'RND#', 'NOT#', 'CEIL#', 'SINH#', 'COSH#', 'TANH#'])
 
 class Env:
     def __init__(self, interp, prog, instance=None, args=None):
@@ -1454,7 +1454,27 @@ class Interpreter:
                 except OSError:
                     pass
             cur = cand
-        return os.path.join(self.fs_root(), *parts) if parts else self.fs_root(), '/' + '/'.join(parts)
+        full = os.path.join(self.fs_root(), *parts) if parts else self.fs_root()
+        # カレントフォルダに無ければ、実行中 .BAS と同じフォルダも探す
+        # (サンプルとデータファイルが別フォルダにある場合用)
+        if parts and not os.path.exists(full) and getattr(self, 'prog_dir', None):
+            cand = os.path.join(self.prog_dir, *parts)
+            if not os.path.exists(cand):
+                cur = self.prog_dir
+                for i, part in enumerate(parts):
+                    c2 = os.path.join(cur, part)
+                    if not os.path.exists(c2):
+                        try:
+                            for name in os.listdir(cur):
+                                if name.upper() == part.upper():
+                                    c2 = os.path.join(cur, name); break
+                        except OSError:
+                            pass
+                    cur = c2
+                cand = cur
+            if os.path.exists(cand):
+                return cand, '/' + '/'.join(parts)
+        return full, '/' + '/'.join(parts)
     def fs_file(self):
         return getattr(self,'fs_files',{}).get(getattr(self,'fs_active',1))
 
@@ -1566,6 +1586,24 @@ class Interpreter:
             label = argnodes[0][1]
             idx = env.prog.cdata_order.index(label)
             return (idx + 1) * 0x100000
+        if name in ('GOSUB', 'GOSUB$', 'GOSUB#'):
+            label = argnodes[0][1]
+            sub_args = [self.ev(env, a) for a in argnodes[1:]]
+            label_pc = env.prog.labels.get(label)
+            if label_pc is None:
+                label_pc = getattr(env.prog, 'method_pcs', {})[label]
+            saved, saved_vars = self._gosub_entry(env, label_pc, sub_args)
+            try:
+                self.run_range(env, label_pc, len(env.prog.stmts))
+                result = 0
+            except ReturnExc as r:
+                result = r.value
+            self._gosub_exit(env, saved, saved_vars)
+            if name == 'GOSUB$' and isinstance(result, int):
+                return self.read_cstr(result)
+            if name == 'GOSUB#':
+                return float(result)
+            return result
         args = [self.ev(env, a) for a in argnodes]
         if name == 'TIMER':
             return getattr(self, 'timer_value', 0)
@@ -1914,24 +1952,6 @@ class Interpreter:
                 else:
                     time.sleep(0.01)
             return buf
-        if name in ('GOSUB', 'GOSUB$', 'GOSUB#'):
-            label = argnodes[0][1]
-            sub_args = [self.ev(env, a) for a in argnodes[1:]]
-            label_pc = env.prog.labels.get(label)
-            if label_pc is None:
-                label_pc = getattr(env.prog, 'method_pcs', {})[label]
-            saved, saved_vars = self._gosub_entry(env, label_pc, sub_args)
-            try:
-                self.run_range(env, label_pc, len(env.prog.stmts))
-                result = 0
-            except ReturnExc as r:
-                result = r.value
-            self._gosub_exit(env, saved, saved_vars)
-            if name == 'GOSUB$' and isinstance(result, int):
-                return self.read_cstr(result)
-            if name == 'GOSUB#':
-                return float(result)
-            return result
         if name == 'MUSIC': return self.disp.music_remaining()
         if name in ('PLAY', 'IN', 'ANALOG', 'I2CREAD', 'SPIREAD', 'I2CERROR'): return 0
         if name.endswith('#') and name[:-1] in ('SIN','COS','TAN','ASIN','ACOS','ATAN','SINH','COSH','TANH','EXP','LOG','LOG10','SQRT','CEIL','FLOOR','FABS'):
@@ -2277,6 +2297,7 @@ class Interpreter:
 
     # ----- statement execution -----
     def run(self, prog):
+        self.prog_dir = getattr(prog, 'dir', None)
         # OPTION CLASSCODE: 以降をクラス定義として登録し、前半を実行
         for idx, (text, _ln) in enumerate(prog.stmts):
             if re.match(r'OPTION\s+CLASSCODE\b', text.upper()):
@@ -2497,6 +2518,48 @@ class Interpreter:
         else:
             self.drawcount_offset = val - int((now - self.start_time) * 60)
 
+    def _validate_stmt_args(self, toks):
+        # 実機コンパイラは文の後に空白・行末・':'以外があるとSyntax error
+        # (compiler.c compile_line)。引数個数が固定の文は余分なトークンを弾く。
+        if not toks or toks[0][0] != 'name':
+            return
+        # 1行IF経由ではendトークンが二重に付くことがある
+        toks = list(toks)
+        while len(toks) > 1 and toks[-1][0] == 'end' and toks[-2][0] == 'end':
+            toks.pop()
+        kw = toks[0][1]
+        noarg = ('CLS', 'GCLS', 'END', 'BREAK', 'CONTINUE', 'ENDIF', 'ELSE',
+                 'WEND', 'IDLE', 'NTP', 'NEXT')
+        if kw in noarg:
+            if len(toks) > 2:
+                raise SyntaxError(f'{kw} takes no argument')
+            return
+        if kw in ('GOTO', 'RESTORE', 'LABEL'):
+            if len(toks) > 3:
+                raise SyntaxError(f'syntax error: extra token after {kw}')
+            return
+        fixed = {'WAIT': (1, 1), 'COLOR': (1, 1), 'GCOLOR': (1, 1),
+                 'DELAYMS': (1, 1), 'DELAYUS': (1, 1), 'FILE': (1, 1),
+                 'FSEEK': (1, 1), 'SETDIR': (1, 1), 'FREMOVE': (1, 1),
+                 'MKDIR': (1, 1), 'USETIMER': (1, 1), 'TIMER': (1, 1),
+                 'CORETIMER': (1, 1), 'DRAWCOUNT': (1, 1),
+                 'WIDTH': (1, 2), 'FCLOSE': (0, 1), 'USEGRAPHIC': (0, 2),
+                 'MUSIC': (1, 2), 'PLAYWAVE': (1, 2),
+                 'CURSOR': (2, 2), 'POINT': (2, 2), 'POKE': (2, 2),
+                 'POKE16': (2, 2), 'POKE32': (2, 2), 'FPUT': (2, 2),
+                 'FGET': (2, 2), 'FRENAME': (2, 2), 'SCROLL': (2, 2),
+                 'BGCOLOR': (3, 3), 'GPALETTE': (4, 4), 'PALETTE': (4, 4)}
+        if kw not in fixed:
+            return
+        lo, hi = fixed[kw]
+        if len(toks) <= 2:
+            if lo > 0:
+                raise SyntaxError(f'{kw} requires an argument')
+            return
+        vals, pos = parse_expr_list(toks, 1)
+        if not lo <= len(vals) <= hi or toks[pos][0] != 'end':
+            raise SyntaxError(f'syntax error: extra token after {kw}')
+
     def exec_stmt(self, env, pc, gosub_stack, for_stack, toks_override=None):
         prog = env.prog
         text, lineno = prog.stmts[pc]
@@ -2509,6 +2572,7 @@ class Interpreter:
             if toks is None:
                 toks = tokenize(text)
                 prog._ast_cache[text] = toks
+        self._validate_stmt_args(toks)
         first = toks[0]
 
         if first[0] == 'name':
@@ -3118,6 +3182,7 @@ class Interpreter:
 
     def exec_tokens(self, env, toks, pc, gosub_stack, for_stack):
         # 1行IFのTHEN以降など、トークン列を文として実行
+        self._validate_stmt_args(toks)
         first = toks[0]
         if first[0] == 'name' and toks[1][0] == 'end' and first[1] in env.prog.labels:
             # IF ... THEN ラベル (GOTO省略)
