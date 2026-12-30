@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-KM-BASIC-Emu Ver. 1.2b
+KM-BASIC-Emu Ver. 1.2c
 MachiKania KM-BASIC (KM-1514 / MachiKania Ver. 1.7.2) のプログラムを
 Windows / Linux 上でエミュレートして実行するインタプリタ。
 画面表示・キーボード入力・ファイル操作・音・タイマー割り込み・
@@ -163,7 +163,7 @@ class Display:
     def update_title(self):
         if not self.screen:
             return
-        t = 'KM-BASIC-Emu Ver. 1.2b    ' + getattr(self, 'title_file', '')
+        t = 'KM-BASIC-Emu Ver. 1.2c    ' + getattr(self, 'title_file', '')
         if getattr(self, 'led', None) is not None:
             t += '    LED : \u25ef [ON]' if self.led else '    LED : \u2b24 [OFF]'
         self.pg.display.set_caption(t)
@@ -757,6 +757,30 @@ def split_colons(line):
         merged.append(p)
     return [p.strip() for p in merged if p.strip()]
 
+# 実機コンパイラの予約語 (phyllosoma globalvars.c g_reserved_words)
+# USEVAR/FIELD/STATICの宣言名とLABEL名には使えない
+_RESERVED_WORDS = frozenset([
+    'ABS', 'ACOS', 'ALIGN4', 'ANALOG', 'ARGS', 'ASC', 'ASIN', 'ATAN', 'ATAN2', 'BGCOLOR', 'BOXFILL',
+    'BREAK', 'CALL', 'CDATA', 'CEIL', 'CHR', 'CIRCLE', 'CIRCLEFILL', 'CLASSCODE', 'CLEAR', 'CLS',
+    'COLOR', 'CONTINUE', 'CORETIMER', 'COS', 'COSH', 'CREAD', 'CURSOR', 'DATA', 'DATAADDRESS', 'DEBUG',
+    'DEC', 'DELAYMS', 'DELAYUS', 'DELETE', 'DIM', 'DNS', 'DO', 'DRAWCOUNT', 'ELSE', 'ELSEIF', 'END',
+    'ENDIF', 'EXEC', 'EXP', 'FABS', 'FCLOSE', 'FEOF', 'FFIND', 'FGET', 'FGETC', 'FIELD', 'FILE',
+    'FINFO', 'FINPUT', 'FLEN', 'FLOAT', 'FLOOR', 'FMOD', 'FOPEN', 'FOR', 'FPRINT', 'FPUT', 'FPUTC',
+    'FREMOVE', 'FRENAME', 'FSEEK', 'FUNCADDRESS', 'GCLS', 'GCOLOR', 'GETDIR', 'GETTIME', 'GOSUB',
+    'GOTO', 'GPALETTE', 'GPRINT', 'HEX', 'I2C', 'I2CERROR', 'I2CREAD', 'I2CREADDATA', 'I2CWRITE',
+    'I2CWRITEDATA', 'IDLE', 'IF', 'IFCONFIG', 'IN', 'IN16', 'IN8H', 'IN8L', 'INKEY', 'INPUT', 'INT',
+    'INTERRUPT', 'KEYS', 'LABEL', 'LEN', 'LET', 'LINE', 'LOG', 'LOG10', 'LOOP', 'METHOD', 'MKDIR',
+    'MODF', 'MUSIC', 'NEW', 'NEXT', 'NOT', 'NTP', 'OPTION', 'OUT', 'OUT16', 'OUT8H', 'OUT8L',
+    'PALETTE', 'PCG', 'PEEK', 'PEEK16', 'PEEK32', 'PI', 'PLAYWAVE', 'POINT', 'POKE', 'POKE16',
+    'POKE32', 'POW', 'PRINT', 'PRIVATE', 'PSET', 'PUBLIC', 'PUTBMP', 'PWM', 'READ', 'READKEY', 'REM',
+    'RESTORE', 'RETURN', 'RND', 'SCROLL', 'SERIAL', 'SERIALIN', 'SERIALOUT', 'SETDIR', 'SETTIME',
+    'SGN', 'SIN', 'SINH', 'SOUND', 'SPI', 'SPIREAD', 'SPIREADDATA', 'SPISWAPDATA', 'SPIWRITE',
+    'SPIWRITEDATA', 'SPRINTF', 'SQRT', 'STATIC', 'STEP', 'STOP', 'STRCMP', 'STRFTIME', 'STRNCMP',
+    'SYSTEM', 'TAN', 'TANH', 'TCPACCEPT', 'TCPCLIENT', 'TCPCLOSE', 'TCPRECEIVE', 'TCPSEND',
+    'TCPSERVER', 'TCPSTATUS', 'THEN', 'TIMER', 'TLSCLIENT', 'TO', 'TVRAM', 'UNTIL', 'USECLASS',
+    'USEGRAPHIC', 'USEPCG', 'USETIMER', 'USEVAR', 'VAL', 'VAR', 'WAIT', 'WAVE', 'WEND', 'WHILE',
+    'WIDTH', 'WIFIERR'])
+
 # ---------------- program ----------------
 class Program:
     def __init__(self, path):
@@ -882,6 +906,66 @@ class Program:
         if len(self.stmts) in cdata_at:
             self.data_values.extend(cdata_at[len(self.stmts)])
         self._ast_cache = {}
+
+    def validate_declarations(self):
+        # 実機コンパイラの宣言・ラベル検査 (statements.c usevar_statement_main /
+        # get_label_id / dim_statement)。実行前にまとめて確認する
+        for text, lineno in self.stmts:
+            up = text.upper()
+            m = re.match(r'(USEVAR|FIELD|STATIC)\s+(?:(?:PUBLIC|PRIVATE)\s+)?(.+)', up)
+            if m:
+                for n in m.group(2).split(','):
+                    name = n.strip().rstrip('$#')
+                    if not name:
+                        continue
+                    if len(name) < 2:
+                        raise RuntimeError(f'line {lineno}: {text} -> '
+                                           f'{m.group(1)} requires a long name: {name}')
+                    if name in _RESERVED_WORDS:
+                        raise RuntimeError(f'line {lineno}: {text} -> '
+                                           f'Reserved word {name} in {m.group(1)}')
+                continue
+            m = re.match(r'LABEL\s+(\w+)', up)
+            if m:
+                name = m.group(1)
+                if len(name) < 2:
+                    raise RuntimeError(f'line {lineno}: {text} -> '
+                                       f'LABEL requires a long name: {name}')
+                if name in _RESERVED_WORDS:
+                    raise RuntimeError(f'line {lineno}: {text} -> '
+                                       f'Reserved word {name} in LABEL')
+                if name in self.declared_vars:
+                    raise RuntimeError(f'line {lineno}: {text} -> '
+                                       f'LABEL name {name} is already a variable')
+                continue
+            nostr = re.sub(r'"[^"]*"', '""', up)
+            for dm in re.finditer(r'\bDIM\s+', nostr):
+                seg = nostr[dm.end():]
+                pos = 0
+                while True:
+                    nm = re.match(r'\s*([A-Za-z_]\w*[#$]?)\s*\(', seg[pos:])
+                    if not nm:
+                        break
+                    name = nm.group(1).rstrip('$#')
+                    if len(name) >= 2 and name not in self.declared_vars:
+                        raise RuntimeError(f'line {lineno}: {text} -> '
+                                           f'USEVAR required for variable {name}')
+                    # 次元指定の括弧を読み飛ばす (中の関数呼び出しと区別する)
+                    depth = 0
+                    i = pos + nm.end() - 1
+                    while i < len(seg):
+                        if seg[i] == '(':
+                            depth += 1
+                        elif seg[i] == ')':
+                            depth -= 1
+                            if depth == 0:
+                                break
+                        i += 1
+                    pos = i + 1
+                    cm = re.match(r'\s*,', seg[pos:])
+                    if not cm:
+                        break
+                    pos += cm.end()
 
     def _match_blocks(self):
         self.jump = {}        # IF/ELSEIF/ELSE -> next branch or ENDIF
@@ -2297,6 +2381,7 @@ class Interpreter:
 
     # ----- statement execution -----
     def run(self, prog):
+        prog.validate_declarations()
         self.prog_dir = getattr(prog, 'dir', None)
         # OPTION CLASSCODE: 以降をクラス定義として登録し、前半を実行
         for idx, (text, _ln) in enumerate(prog.stmts):
@@ -3437,6 +3522,7 @@ class ClassDef:
     def __init__(self, path, prog=None, name=None):
         self.name = name or os.path.splitext(os.path.basename(path))[0].upper()
         self.prog = prog if prog is not None else Program(path)
+        self.prog.validate_declarations()
         self.fields = {}
         self.static_names = []
         self.methods = {}   # name -> (start_pc, end_pc)
@@ -3471,10 +3557,31 @@ class ClassDef:
         ]
 
 # ---------------- main ----------------
+def usage_text():
+    if sys.platform.startswith('win'):
+        cmd = 'py'
+        req = 'Requires: Python3 + pygame-ce (py -m pip install pygame-ce)'
+    else:
+        cmd = 'python3'
+        req = 'Requires: Python3 + pygame (sudo apt install python3-pygame fonts-noto-cjk)'
+    return f"""Usage: {cmd} kmbasic.py PROGRAM.BAS [options]
+
+Options:
+  --help, -h          Show this help
+  --mode PU|P         Machine mode (default: PU)
+                        PU: Type PU (336x216)
+                        P : Type P (320x240)
+  --scale N           Screen scale factor (default: 3)
+  --frameskip N       Frame skip for drawing (default: 1)
+
+Keys: Arrows=move, F=Fire, S=Start
+{req}
+"""
+
 def main():
     args = sys.argv[1:]
-    if not args:
-        print(__doc__)
+    if not args or '--help' in args or '-h' in args:
+        print(usage_text())
         return
     path = args[0]
     scale = 3
